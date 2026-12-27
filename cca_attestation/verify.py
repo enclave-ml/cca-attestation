@@ -38,7 +38,7 @@ def verify(data: bytes, challenge: bytes, policy: Policy) -> Claims:
     if token.challenge != challenge.ljust(CHALLENGE_BYTES, b"\0"):
         raise AttestationError("evidence does not attest the expected challenge")
     if token.rim not in {realm.rim for realm in policy.approved_realms}:
-        raise AttestationError("RIM does not match an approved realm")
+        raise AttestationError(f"RIM does not match an approved realm: {token.rim.hex()}")
     # The payload never extends a REM, so any value means that other code ran in the realm.
     if any(any(rem) for rem in token.rems):
         raise AttestationError("realm extended its measurements after it started")

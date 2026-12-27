@@ -3,6 +3,7 @@
     python -m cca_attestation show EVIDENCE
     python -m cca_attestation verify EVIDENCE --policy POLICY.json --challenge HEX
     python -m cca_attestation add-realm POLICY.json EVIDENCE [--name NAME] [--replace]
+    python -m cca_attestation add-realm POLICY.json --rim HEX [--name NAME] [--replace]
 
 EVIDENCE is either a JSON evidence object ({"format": "cca-token", "token": ...})
 or a file with the token itself."""
@@ -26,6 +27,13 @@ def load_evidence(path: str) -> bytes:
     return data
 
 
+def parse_rim(text: str) -> bytes:
+    rim = bytes.fromhex(text)
+    if len(rim) not in (32, 64):  # SHA-256 or SHA-512
+        raise argparse.ArgumentTypeError("a RIM has 32 or 64 bytes")
+    return rim
+
+
 def claims_json(claims) -> dict:
     return {
         "challenge": claims.challenge.hex(),
@@ -43,17 +51,20 @@ def main() -> int:
     check.add_argument("evidence")
     check.add_argument("--policy", required=True, help="policy JSON")
     check.add_argument("--challenge", required=True, help="expected challenge, hex")
-    approve = commands.add_parser("add-realm", help="approve the realm that made some evidence")
+    approve = commands.add_parser("add-realm", help="approve a realm, by its evidence or its RIM")
     approve.add_argument("policy")
-    approve.add_argument("evidence")
+    source = approve.add_mutually_exclusive_group(required=True)
+    source.add_argument("evidence", nargs="?")
+    source.add_argument("--rim", type=parse_rim, help="the realm's RIM, hex")
     approve.add_argument("--name", default="private-model", help="label for the realm")
     approve.add_argument("--replace", action="store_true", help="remove older realms of the same name")
     args = parser.parse_args()
 
-    token = load_evidence(args.evidence)
     try:
         if args.command == "add-realm":
-            return approve_realm(args.policy, Realm(args.name, read_claims(token).rim), args.replace)
+            rim = args.rim or read_claims(load_evidence(args.evidence)).rim
+            return approve_realm(args.policy, Realm(args.name, rim), args.replace)
+        token = load_evidence(args.evidence)
         if args.command == "show":
             claims = read_claims(token)
         else:

@@ -26,6 +26,8 @@ Add the realm that made some evidence to a policy:
 python -m cca_attestation add-realm policy.json evidence.json
 ```
 
+With only its RIM, use `--rim <hex>` instead of the evidence.
+
 Verify evidence against a policy:
 
 ```bash
